@@ -18,8 +18,7 @@ priv fn eval_source(mut rt: Runtime, source: str, name: str, external: bool, cal
     rt.unparsed = false
     rt.poll()?
     if source.len() > rt.heap_limit {
-        rt.terminated = true
-        fail rt.range_error("JavaScript source exceeds heap limit")
+        fail rt.stop_for_memory("JavaScript source exceeds heap limit")
     }
     let tree = parse_web(mut rt.host, source, external, false) catch {
         js.ast.SyntaxError { message, pos } => { fail source_error(mut rt, message, source, name, pos) }

@@ -1,5 +1,7 @@
 namespace web
 
+priv const SNOWMEN: str = "let s='\\u2603'.repeat(1e6),z='\\u2603'.repeat(300);for(let i=0;i<10;i++)s+=s"
+
 test "full page notes keep both layout and settle warnings once" {
     for cut_first in [true, false] {
         let h = Host.offline()?
@@ -42,10 +44,22 @@ test "a page that runs out of memory says so once, past its full notes" {
     }
 }
 
+test "a page that joins a wide string past its memory limit says so" {
+    provide { jsjit.RunGenerated.Off } {
+    for run in ["$SNOWMEN", "try{$SNOWMEN}catch(e){}", "setTimeout(()=>{$SNOWMEN},0)"] {
+        let p = Page.open(net.Handle.offline()?, PageOptions { visuals: false, scripts: true })
+        defer p.close()
+        let _ = p.set_content("<!doctype html><script>$run</script>", "https://example.test/")
+        p.wait(.Settled, 5000)?
+        assert p.host.notes.contains(MEMORY_NOTE)
+    }
+    }
+}
+
 test "a caller's own read that runs out of memory doesn't blame the page" {
     provide { jsjit.RunGenerated.Off } {
     let fill = "const k=[];for(let i=0;i<2000;i++)k.push('x'.repeat(1e5).split(''))"
-    for run in ["(()=>{$fill})()", "(async()=>{await 0;$fill})()"] {
+    for run in ["(()=>{$fill})()", "(async()=>{await 0;$fill})()", "(()=>{$SNOWMEN})()"] {
         let p = Page.open(net.Handle.offline()?, PageOptions { visuals: false, scripts: true, width: 800.0, height: 640.0 })
         defer p.close()
         let _ = p.set_content("<!doctype html><p>healthy</p>", "https://example.test/")
